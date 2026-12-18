@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Livellometro</title>
+<meta name="theme-color" content="#0f2a3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Livellometro">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg: #0f2a3d;
+    --panel: #163a52;
+    --line: rgba(255,255,255,.18);
+    --text: #f4f1e8;
+    --muted: #a9c0cf;
+    --ok: #3ddc84;
+    --near: #ffd23f;
+    --far: #ff8a3d;
+    --state: var(--far);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+  header { width: 100%; max-width: 460px; display: flex; align-items: baseline; justify-content: space-between; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .5px; }
+  h1 span { color: var(--near); }
+  #status { font-size: 13px; color: var(--muted); }
+
+  .stage { position: relative; width: min(88vw, 420px, 52vh); aspect-ratio: 1; margin: 14px 0 10px; }
+  .stage svg.grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ring-ok { transition: stroke .25s; stroke: var(--state); }
+  #camper { position: absolute; left: 50%; top: 50%; width: 24%; height: auto;
+    transform: translate(-50%, -50%); will-change: transform; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+  .axis-label { position: absolute; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .5px; }
+
+  #verdict { font-size: 30px; font-weight: 800; height: 40px; color: var(--state); transition: color .25s; text-align: center; }
+  #advice { font-size: 15px; color: var(--muted); min-height: 22px; text-align: center; margin-bottom: 10px; }
+
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 460px; }
+  .card { background: var(--panel); border-radius: 18px; padding: 10px 10px 12px; text-align: center; }
+  .card h2 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .card svg { width: 100%; height: 70px; overflow: visible; }
+  .card .deg { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .card .hint { font-size: 12px; color: var(--muted); }
+  .tilt { transition: transform .08s linear; transform-box: view-box; transform-origin: 60px 52px; }
+
+  .buttons { display: flex; gap: 10px; margin-top: 14px; width: 100%; max-width: 460px; }
+  button { flex: 1; font: inherit; font-size: 16px; font-weight: 700; border: 0; border-radius: 14px; padding: 14px 10px;
+    background: #24506e; color: var(--text); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--near); color: #1d1d1d; }
+
+  #overlay { position: fixed; inset: 0; background: rgba(15,42,61,.96); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 30px; text-align: center; z-index: 10; }
+  #overlay p { color: var(--muted); max-width: 340px; line-height: 1.45; }
+  #overlay button { flex: none; width: 260px; margin-top: 14px; }
+  #overlay img { width: 120px; height: 120px; border-radius: 26px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Livello<span>metro</span></h1>
+  <div id="status">in attesa dei sensori…</div>
+</header>
+
+<div class="stage" id="stage">
+  <svg class="grid" viewBox="-100 -100 200 200" aria-hidden="true">
+    <circle r="96" fill="#123247" stroke="var(--line)" stroke-width="1"/>
+    <circle r="72" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 3"/>
+    <circle r="48" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 3"/>
+    <line x1="-96" y1="0" x2="96" y2="0" stroke="var(--line)" stroke-width="1.2"/>
+    <line x1="0" y1="-96" x2="0" y2="96" stroke="var(--line)" stroke-width="1.2"/>
+    <circle class="ring-ok" r="18" fill="none" stroke-width="2.5"/>
+    <!-- tacche ogni grado (scala 12 unità = 1°) -->
+    <g stroke="rgba(255,255,255,.35)" stroke-width="1">
+      <path d="M12,-3V3M24,-3V3M36,-3V3M60,-3V3M84,-3V3M-12,-3V3M-24,-3V3M-36,-3V3M-60,-3V3M-84,-3V3
+               M-3,12H3M-3,24H3M-3,36H3M-3,60H3M-3,84H3M-3,-12H3M-3,-24H3M-3,-36H3M-3,-60H3M-3,-84H3"/>
+    </g>
+    <text x="50" y="-4" fill="rgba(255,255,255,.4)" font-size="7" text-anchor="middle">4°</text>
+    <text x="74" y="-4" fill="rgba(255,255,255,.4)" font-size="7" text-anchor="middle">6°</text>
+  </svg>
+  <span class="axis-label" style="top:4px;left:50%;transform:translateX(-50%)">DAVANTI</span>
+  <span class="axis-label" style="bottom:4px;left:50%;transform:translateX(-50%)">DIETRO</span>
+  <span class="axis-label" style="left:2px;top:50%;transform:translateY(-50%) rotate(-90deg)">SX</span>
+  <span class="axis-label" style="right:2px;top:50%;transform:translateY(-50%) rotate(90deg)">DX</span>
+
+  <!-- camper visto dall'alto, muso verso l'alto -->
+  <svg id="camper" viewBox="0 0 60 110" aria-label="camper">
+    <rect x="4" y="16" width="52" height="90" rx="10" fill="#fdfaf2" stroke="#2b2b2b" stroke-width="2.5"/>
+    <path d="M8,22 Q8,4 30,3 Q52,4 52,22 Z" fill="#fdfaf2" stroke="#2b2b2b" stroke-width="2.5"/>
+    <path d="M12,18 Q14,9 30,8 Q46,9 48,18 Z" fill="#7fd3ff" stroke="#2b2b2b" stroke-width="2"/>
+    <rect x="4" y="30" width="52" height="7" fill="#ff8a3d"/>
+    <rect x="4" y="38" width="52" height="3" fill="#ffd23f"/>
+    <rect x="16" y="50" width="28" height="18" rx="4" fill="#e3ddd0" stroke="#2b2b2b" stroke-width="1.6"/>
+    <rect x="21" y="78" width="18" height="12" rx="3" fill="#e3ddd0" stroke="#2b2b2b" stroke-width="1.6"/>
+    <circle cx="10" cy="98" r="2" fill="#ff5a5a"/><circle cx="50" cy="98" r="2" fill="#ff5a5a"/>
+    <rect x="0" y="22" width="5" height="12" rx="2" fill="#2b2b2b"/><rect x="55" y="22" width="5" height="12" rx="2" fill="#2b2b2b"/>
+    <rect x="0" y="82" width="5" height="12" rx="2" fill="#2b2b2b"/><rect x="55" y="82" width="5" height="12" rx="2" fill="#2b2b2b"/>
+  </svg>
+</div>
+
+<div id="verdict">…</div>
+<div id="advice">Appoggia l'iPhone in piano, con la parte alta verso il muso del camper.</div>
+
+<div class="views">
+  <div class="card">
+    <h2>Avanti / Dietro</h2>
+    <svg viewBox="0 0 120 70">
+      <line x1="0" y1="66" x2="120" y2="66" stroke="var(--line)" stroke-width="2"/>
+      <g class="tilt" id="sideTilt">
+        <!-- vista laterale: muso a destra -->
+        <path d="M14,52 V22 Q14,12 26,12 H86 Q96,12 100,22 L108,36 Q110,40 110,44 V52 Z" fill="#fdfaf2" stroke="#2b2b2b" stroke-width="2"/>
+        <path d="M88,18 H95 L103,34 H88 Z" fill="#7fd3ff" stroke="#2b2b2b" stroke-width="1.5"/>
+        <rect x="24" y="22" width="18" height="12" rx="3" fill="#7fd3ff" stroke="#2b2b2b" stroke-width="1.5"/>
+        <rect x="50" y="20" width="14" height="26" rx="2" fill="#e3ddd0" stroke="#2b2b2b" stroke-width="1.5"/>
+        <rect x="14" y="38" width="96" height="4" fill="#ff8a3d"/>
+        <circle cx="34" cy="54" r="8" fill="#2b2b2b"/><circle cx="34" cy="54" r="3" fill="#ccc"/>
+        <circle cx="92" cy="54" r="8" fill="#2b2b2b"/><circle cx="92" cy="54" r="3" fill="#ccc"/>
+      </g>
+    </svg>
+    <div class="deg" id="pitchDeg">0.0°</div>
+    <div class="hint" id="pitchHint">&nbsp;</div>
+  </div>
+  <div class="card">
+    <h2>Sinistra / Destra</h2>
+    <svg viewBox="0 0 120 70">
+      <line x1="0" y1="66" x2="120" y2="66" stroke="var(--line)" stroke-width="2"/>
+      <g class="tilt" id="rearTilt">
+        <!-- vista posteriore -->
+        <rect x="28" y="8" width="64" height="46" rx="9" fill="#fdfaf2" stroke="#2b2b2b" stroke-width="2"/>
+        <rect x="40" y="16" width="40" height="14" rx="3" fill="#7fd3ff" stroke="#2b2b2b" stroke-width="1.5"/>
+        <rect x="28" y="36" width="64" height="4" fill="#ff8a3d"/>
+        <rect x="32" y="43" width="7" height="5" rx="1" fill="#ff5a5a"/><rect x="81" y="43" width="7" height="5" rx="1" fill="#ff5a5a"/>
+        <rect x="31" y="52" width="12" height="10" rx="3" fill="#2b2b2b"/><rect x="77" y="52" width="12" height="10" rx="3" fill="#2b2b2b"/>
+        <circle cx="50" cy="46" r="1.8" fill="#2b2b2b"/><circle cx="70" cy="46" r="1.8" fill="#2b2b2b"/>
+      </g>
+    </svg>
+    <div class="deg" id="rollDeg">0.0°</div>
+    <div class="hint" id="rollHint">&nbsp;</div>
+  </div>
+</div>
+
+<div class="buttons">
+  <button id="zeroBtn">Azzera qui</button>
+  <button id="resetBtn">Reset</button>
+</div>
+
+<div id="overlay">
+  <img src="icons/icon-192.png" alt="">
+  <h2>Livellometro</h2>
+  <p>Appoggia l'iPhone sul pavimento del camper, in piano, con la parte alta rivolta verso il muso.
+     Il camperino scivola verso il lato più basso: portalo al centro e sei in bolla!</p>
+  <button class="primary" id="startBtn">Avvia</button>
+  <p id="startMsg" style="font-size:13px"></p>
+</div>
+
+<script>
+(() => {
+  const OK = 0.5, NEAR = 1.5;      // soglie in gradi
+  const PX_PER_DEG = 12;           // unità SVG (raggio 96) per grado
+  const MAX_DEG = 8;
+  const $ = id => document.getElementById(id);
+
+  let raw = { pitch: 0, roll: 0 }, smooth = { pitch: 0, roll: 0 };
+  let offset = JSON.parse(localStorage.getItem('livello-offset') || '{"pitch":0,"roll":0}');
+  let gotData = false, lastState = '';
+
+  function onOrientation(e) {
+    if (e.beta == null || e.gamma == null) return;
+    gotData = true;
+    // Telefono in piano, parte alta verso il muso.
+    // beta > 0: parte alta sollevata => muso alto. gamma > 0: lato destro più basso.
+    raw.pitch = e.beta;
+    raw.roll = e.gamma;
+  }
+
+  async function start() {
+    $('startMsg').textContent = '';
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') {
+          $('startMsg').textContent = 'Permesso negato. Chiudi e riapri l\'app, poi tocca "Consenti". ' +
+            'Se non compare, vai in Impostazioni › Safari › Avanzate e riprova.';
+          return;
+        }
+      }
+      if (!window.isSecureContext) {
+        $('startMsg').textContent = 'Serve un indirizzo https:// per leggere i sensori.';
+      }
+      window.addEventListener('deviceorientation', onOrientation);
+      $('overlay').classList.add('hidden');
+      setTimeout(() => { if (!gotData) $('status').textContent = 'nessun sensore: apri da iPhone'; }, 1500);
+      requestAnimationFrame(loop);
+    } catch (err) {
+      $('startMsg').textContent = 'Impossibile accedere ai sensori: ' + err.message;
+    }
+  }
+
+  function fmt(v) { return (Math.abs(v) < 0.05 ? 0 : v).toFixed(1).replace('.', ',') + '°'; }
+
+  function loop() {
+    const k = 0.15; // filtro passa-basso
+    smooth.pitch += (raw.pitch - smooth.pitch) * k;
+    smooth.roll  += (raw.roll  - smooth.roll ) * k;
+    const pitch = smooth.pitch - offset.pitch;
+    const roll  = smooth.roll  - offset.roll;
+
+    // il camper scivola verso il lato basso (come una pallina)
+    let x = roll, y = pitch;
+    const mag = Math.hypot(x, y);
+    if (mag > MAX_DEG) { x *= MAX_DEG / mag; y *= MAX_DEG / mag; }
+    const stage = $('stage').clientWidth;
+    const scale = stage / 200 * PX_PER_DEG;
+    const wobble = Math.max(-12, Math.min(12, roll * 2));
+    $('camper').style.transform =
+      `translate(calc(-50% + ${x * scale}px), calc(-50% + ${y * scale}px)) rotate(${wobble}deg)`;
+
+    // viste laterali (inclinazione esagerata x3 per vederla meglio)
+    const ex = v => Math.max(-25, Math.min(25, v * 3));
+    $('sideTilt').style.transform = `rotate(${ex(-pitch)}deg)`;
+    $('rearTilt').style.transform = `rotate(${ex(roll)}deg)`;
+    $('pitchDeg').textContent = fmt(Math.abs(pitch));
+    $('rollDeg').textContent = fmt(Math.abs(roll));
+    $('pitchHint').textContent = Math.abs(pitch) < OK ? 'ok' : (pitch > 0 ? 'dietro più basso' : 'davanti più basso');
+    $('rollHint').textContent = Math.abs(roll) < OK ? 'ok' : (roll > 0 ? 'destra più bassa' : 'sinistra più bassa');
+
+    const worst = Math.max(Math.abs(pitch), Math.abs(roll));
+    const state = worst < OK ? 'ok' : worst < NEAR ? 'near' : 'far';
+    if (state !== lastState) {
+      document.documentElement.style.setProperty('--state', { ok: '#3ddc84', near: '#ffd23f', far: '#ff8a3d' }[state]);
+      $('verdict').textContent = state === 'ok' ? 'In bolla! 🎉' : state === 'near' ? 'Quasi…' : 'Fuori bolla';
+      if (state === 'ok' && navigator.vibrate) navigator.vibrate(60);
+      lastState = state;
+    }
+    const fixes = [];
+    if (Math.abs(pitch) >= OK) fixes.push(pitch > 0 ? 'il retro' : 'il davanti');
+    if (Math.abs(roll) >= OK) fixes.push(roll > 0 ? 'il lato destro' : 'il lato sinistro');
+    $('advice').textContent = fixes.length ? 'Alza ' + fixes.join(' e ') + ' (cunei sotto le ruote).' : 'Perfetto, puoi tirare il freno a mano e rilassarti.';
+    if (gotData) $('status').textContent = (offset.pitch || offset.roll) ? 'calibrato' : 'sensori attivi';
+
+    requestAnimationFrame(loop);
+  }
+
+  $('zeroBtn').onclick = () => {
+    offset = { pitch: smooth.pitch, roll: smooth.roll };
+    localStorage.setItem('livello-offset', JSON.stringify(offset));
+  };
+  $('resetBtn').onclick = () => {
+    offset = { pitch: 0, roll: 0 };
+    localStorage.removeItem('livello-offset');
+  };
+  $('startBtn').onclick = start;
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
