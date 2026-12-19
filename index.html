@@ -37,7 +37,8 @@
 
   .stage { position: relative; width: min(88vw, 420px, 52vh); aspect-ratio: 1; margin: 14px 0 10px; }
   .stage svg.grid { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .ring-ok { transition: stroke .25s; stroke: var(--state); }
+  .ring-ok, .mark { transition: stroke .25s; stroke: var(--state); }
+  .mark-fill { transition: fill .25s; fill: var(--state); }
   #camper { position: absolute; left: 50%; top: 50%; width: 24%; height: auto;
     transform: translate(-50%, -50%); will-change: transform; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
   .axis-label { position: absolute; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .5px; }
@@ -80,13 +81,24 @@
     <circle r="48" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 3"/>
     <line x1="-96" y1="0" x2="96" y2="0" stroke="var(--line)" stroke-width="1.2"/>
     <line x1="0" y1="-96" x2="0" y2="96" stroke="var(--line)" stroke-width="1.2"/>
-    <circle class="ring-ok" r="18" fill="none" stroke-width="2.5"/>
+    <!-- sagoma di riferimento: il camper è in bolla quando ci sta dentro -->
+    <rect class="ring-ok" x="-28" y="-47" width="56" height="94" rx="13" fill="none" stroke-width="2.5" stroke-dasharray="7 5"/>
+    <g class="mark" stroke-width="3" fill="none" stroke-linecap="round">
+      <path d="M-34,-42V-53H-23M34,-42V-53H23M-34,42V53H-23M34,42V53H23"/>
+    </g>
+    <!-- tacche di centratura sui bordi -->
+    <g class="mark-fill">
+      <path d="M0,-76L-6,-86H6Z M0,76L-6,86H6Z M-76,0L-86,-6V6Z M76,0L86,-6V6Z"/>
+    </g>
+    <g class="mark" stroke-width="2.5" stroke-linecap="round">
+      <path d="M-14,-60H14M-14,60H14M-40,-14V14M40,-14V14"/>
+    </g>
     <!-- tacche ogni grado (scala 12 unità = 1°) -->
     <g stroke="rgba(255,255,255,.35)" stroke-width="1">
       <path d="M12,-3V3M24,-3V3M36,-3V3M60,-3V3M84,-3V3M-12,-3V3M-24,-3V3M-36,-3V3M-60,-3V3M-84,-3V3
                M-3,12H3M-3,24H3M-3,36H3M-3,60H3M-3,84H3M-3,-12H3M-3,-24H3M-3,-36H3M-3,-60H3M-3,-84H3"/>
     </g>
-    <text x="50" y="-4" fill="rgba(255,255,255,.4)" font-size="7" text-anchor="middle">4°</text>
+    <text x="50" y="-4" opacity=".8" fill="rgba(255,255,255,.4)" font-size="7" text-anchor="middle">4°</text>
     <text x="74" y="-4" fill="rgba(255,255,255,.4)" font-size="7" text-anchor="middle">6°</text>
   </svg>
   <span class="axis-label" style="top:4px;left:50%;transform:translateX(-50%)">DAVANTI</span>
@@ -103,6 +115,8 @@
     <rect x="4" y="38" width="52" height="3" fill="#ffd23f"/>
     <rect x="16" y="50" width="28" height="18" rx="4" fill="#e3ddd0" stroke="#2b2b2b" stroke-width="1.6"/>
     <rect x="21" y="78" width="18" height="12" rx="3" fill="#e3ddd0" stroke="#2b2b2b" stroke-width="1.6"/>
+    <g stroke="#2b2b2b" stroke-width="1.8" stroke-linecap="round"><path d="M30,47V71M13,59H47"/></g>
+    <circle cx="30" cy="59" r="3.2" fill="#ff5a5a" stroke="#2b2b2b" stroke-width="1.2"/>
     <circle cx="10" cy="98" r="2" fill="#ff5a5a"/><circle cx="50" cy="98" r="2" fill="#ff5a5a"/>
     <rect x="0" y="22" width="5" height="12" rx="2" fill="#2b2b2b"/><rect x="55" y="22" width="5" height="12" rx="2" fill="#2b2b2b"/>
     <rect x="0" y="82" width="5" height="12" rx="2" fill="#2b2b2b"/><rect x="55" y="82" width="5" height="12" rx="2" fill="#2b2b2b"/>
@@ -159,7 +173,7 @@
   <img src="icons/icon-192.png" alt="">
   <h2>Livellometro</h2>
   <p>Appoggia l'iPhone sul pavimento del camper, in piano, con la parte alta rivolta verso il muso.
-     Il camperino scivola verso il lato più basso: portalo al centro e sei in bolla!</p>
+     Il camperino si muove come la bolla di una livella, verso il lato più alto: quando entra nella sagoma tratteggiata al centro sei in bolla!</p>
   <button class="primary" id="startBtn">Avvia</button>
   <p id="startMsg" style="font-size:13px"></p>
 </div>
@@ -217,13 +231,13 @@
     const pitch = smooth.pitch - offset.pitch;
     const roll  = smooth.roll  - offset.roll;
 
-    // il camper scivola verso il lato basso (come una pallina)
-    let x = roll, y = pitch;
+    // il camper si comporta come la bolla di una livella: va verso il lato alto
+    let x = -roll, y = -pitch;
     const mag = Math.hypot(x, y);
     if (mag > MAX_DEG) { x *= MAX_DEG / mag; y *= MAX_DEG / mag; }
     const stage = $('stage').clientWidth;
     const scale = stage / 200 * PX_PER_DEG;
-    const wobble = Math.max(-12, Math.min(12, roll * 2));
+    const wobble = Math.max(-12, Math.min(12, -roll * 2));
     $('camper').style.transform =
       `translate(calc(-50% + ${x * scale}px), calc(-50% + ${y * scale}px)) rotate(${wobble}deg)`;
 
