@@ -59,6 +59,17 @@
     background: #24506e; color: var(--text); }
   button:active { transform: scale(.98); }
   button.primary { background: var(--near); color: #1d1d1d; }
+  .big-reset { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; max-width: 460px;
+    margin-top: 14px; padding: 16px 18px; border-radius: 20px; font-size: 20px; font-weight: 800;
+    background: linear-gradient(180deg, #ffe066, #ffc21f); color: #1d1d1d;
+    box-shadow: 0 6px 0 #c8920a, 0 10px 20px rgba(0,0,0,.35); text-align: left; flex: none; }
+  .big-reset:active { transform: translateY(4px); box-shadow: 0 2px 0 #c8920a, 0 4px 10px rgba(0,0,0,.35); }
+  .big-reset small { display: block; font-size: 12px; font-weight: 600; opacity: .7; margin-top: 2px; }
+  .link-btn { flex: none; background: none; color: var(--muted); font-size: 13px; font-weight: 600;
+    padding: 12px; text-decoration: underline; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%);
+    background: #3ddc84; color: #0b2a1a; font-weight: 800; padding: 12px 20px; border-radius: 999px;
+    box-shadow: 0 8px 20px rgba(0,0,0,.35); z-index: 5; white-space: nowrap; }
 
   #overlay { position: fixed; inset: 0; background: rgba(15,42,61,.96); display: flex; flex-direction: column;
     align-items: center; justify-content: center; padding: 30px; text-align: center; z-index: 10; }
@@ -164,10 +175,12 @@
   </div>
 </div>
 
-<div class="buttons">
-  <button id="zeroBtn">Azzera qui</button>
-  <button id="resetBtn">Reset</button>
-</div>
+<button id="zeroBtn" class="big-reset">
+  <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M3 4v5.5h5.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <span>Questa è la bolla<small>imposta la posizione attuale come in bolla</small></span>
+</button>
+<button id="resetBtn" class="link-btn">Torna alla taratura di fabbrica</button>
+<div id="toast" class="toast hidden"></div>
 
 <div id="overlay">
   <img src="icons/icon-192.png" alt="">
@@ -267,13 +280,22 @@
     requestAnimationFrame(loop);
   }
 
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2200);
+  }
   $('zeroBtn').onclick = () => {
-    offset = { pitch: smooth.pitch, roll: smooth.roll };
+    offset = { pitch: raw.pitch, roll: raw.roll };
+    smooth = { pitch: raw.pitch, roll: raw.roll };
     localStorage.setItem('livello-offset', JSON.stringify(offset));
+    if (navigator.vibrate) navigator.vibrate(40);
+    toast('✓ Fatto! Questa ora è la tua bolla');
   };
   $('resetBtn').onclick = () => {
     offset = { pitch: 0, roll: 0 };
     localStorage.removeItem('livello-offset');
+    toast('Taratura di fabbrica ripristinata');
   };
   $('startBtn').onclick = start;
 
